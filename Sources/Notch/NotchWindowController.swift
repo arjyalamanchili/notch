@@ -107,7 +107,8 @@ final class NotchWindowController {
     }
 
     private var screen: NSScreen? {
-        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main
+        // screens[0] is the display set as main in System Settings; NSScreen.main just follows keyboard focus.
+        NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.screens.first
     }
 
     private func layout() {
@@ -132,7 +133,7 @@ final class NotchWindowController {
     private func currentRect() -> CGRect {
         guard let screen else { return .zero }
         let size = model.currentSize
-        return CGRect(x: screen.frame.midX - size.width / 2, y: screen.frame.maxY - size.height,
+        return CGRect(x: screen.frame.midX - size.width / 2 + model.centerOffset, y: screen.frame.maxY - size.height,
                       width: size.width, height: size.height)
     }
 

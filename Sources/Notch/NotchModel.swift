@@ -48,19 +48,65 @@ final class NotchModel: ObservableObject {
     let prompter = PrompterManager()
     let system = SystemMonitor()
     let calendar = CalendarManager()
+    let claude = ClaudeUsage()
 
     private var bag = Set<AnyCancellable>()
 
     init() {
         // The collapsed notch grows "wings" when music or a timer is active, so re-render on those changes.
         spotify.objectWillChange
-            .merge(with: timer.objectWillChange, settings.objectWillChange)
+            .merge(with: timer.objectWillChange, settings.objectWillChange,
+                   claude.objectWillChange, calendar.objectWillChange)
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &bag)
         prompter.$isReading.removeDuplicates()
             .sink { [weak self] _ in self?.objectWillChange.send() }
             .store(in: &bag)
+        settings.$claudeInNotch.combineLatest(settings.$claudeInHeader, settings.$claudePeriod, settings.$middleIdle)
+            .map { ($0 || $1 || $3 == .claude, $2) }
+            .removeDuplicates { $0 == $1 }
+            .sink { [weak self] enabled, period in self?.claude.configure(enabled: enabled, period: period) }
+            .store(in: &bag)
+        // Keeps the next event and the date in the closed notch current.
+        Timer.publish(every: 60, on: .main, in: .common).autoconnect()
+            .sink { [weak self] _ in
+                guard let self, !self.hasPhysicalNotch, !self.isExpanded else { return }
+                if self.settings.middleIdle == .event { self.calendar.reload() }
+                if self.settings.middleIdle != .nothing { self.objectWillChange.send() }
+            }
+            .store(in: &bag)
     }
+
+    /// Without a camera housing the middle of the closed notch is visible, so it can hold a line of text.
+    var middleText: String? {
+        guard !hasPhysicalNotch else { return nil }
+        if spotify.isPlaying && spotify.hasTrack && !spotify.isRestarting && settings.middleMusic != .nothing {
+            return settings.middleMusic == .songArtist && !spotify.artist.isEmpty
+                ? "\(spotify.title) · \(spotify.artist)" : spotify.title
+        }
+        let now = Date()
+        switch settings.middleIdle {
+        case .nothing: return nil
+        case .date: return now.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        case .claude: return claude.text.map { "Claude: \($0) tokens" }
+        case .event:
+            guard let next = calendar.events.first(where: { !$0.allDay && $0.end > now }) else { return nil }
+            if next.start <= now { return "Now: \(next.title)" }
+            let time = next.start.formatted(date: .omitted, time: .shortened)
+            return Calendar.current.isDateInToday(next.start) ? "\(time) \(next.title)" : "Tomorrow \(time) \(next.title)"
+        }
+    }
+
+    /// Width between the wings: the camera housing, or a bit more when there is text to fit.
+    var middleWidth: CGFloat { middleText == nil ? notchSize.width : max(notchSize.width, 230) }
+
+    var claudeNotchText: String? { settings.claudeInNotch ? claude.text : nil }
+
+    /// Extra room for Claude usage. It only grows to the right, so the rest stays centered on the camera.
+    var claudeWidth: CGFloat { claudeNotchText == nil ? 0 : 60 }
+
+    /// How far the current shape sits right of the screen's center.
+    var centerOffset: CGFloat { isExpanded ? 0 : claudeWidth / 2 }
 
     var wingWidth: CGFloat { notchSize.height + 16 }
 
@@ -73,7 +119,7 @@ final class NotchModel: ObservableObject {
 
     /// Shape size includes the small outward "ears" at the top corners.
     var collapsedSize: CGSize {
-        let base = CGSize(width: notchSize.width + 12, height: notchSize.height)
+        let base = CGSize(width: middleWidth + claudeWidth + 12, height: notchSize.height)
         return showsLiveActivity ? CGSize(width: base.width + wingWidth * 2, height: base.height) : base
     }
 

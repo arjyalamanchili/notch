@@ -5,6 +5,7 @@ struct SettingsView: View {
     @ObservedObject var spotify: SpotifyController
     @ObservedObject var system: SystemMonitor
     let clipboard: ClipboardManager
+    @ObservedObject var claude: ClaudeUsage
 
     private var accent: Color { settings.accent.color(album: spotify.accent) }
 
@@ -35,6 +36,18 @@ struct SettingsView: View {
                         segmented($settings.hoverDelay, [0.0, 0.12, 0.4]) { $0 == 0 ? "Instant" : $0 < 0.2 ? "Quick" : "Relaxed" }
                             .disabled(settings.openTrigger == .click)
                         segmented($settings.panelSize, PanelSize.allCases) { $0.label }
+                    }
+                    section("Middle, on screens without a notch") {
+                        caption("While music plays")
+                        segmented($settings.middleMusic, MiddleMusic.allCases) { $0.label }
+                        caption("The rest of the time")
+                        segmented($settings.middleIdle, MiddleIdle.allCases) { $0.label }
+                    }
+                    section("Claude Code usage") {
+                        row("Right of the closed notch", $settings.claudeInNotch)
+                        row("In the open panel", $settings.claudeInHeader)
+                        segmented($settings.claudePeriod, ClaudePeriod.allCases) { $0.label }
+                        caption(claudeStatus)
                     }
                 }
                 .frame(width: 290)
@@ -86,7 +99,20 @@ struct SettingsView: View {
             .padding(.vertical, 4)
     }
 
+    private var claudeStatus: String {
+        guard settings.claudeInNotch || settings.claudeInHeader || settings.middleIdle == .claude else {
+            return "Counts tokens from Claude Code's logs on this Mac."
+        }
+        guard let text = claude.text else { return "No Claude Code logs found on this Mac yet." }
+        return "\(text) tokens, without cache reads. This isn't your plan limit."
+    }
+
     // MARK: - Building blocks
+
+    private func caption(_ text: String) -> some View {
+        Text(text).font(.system(size: 11)).foregroundStyle(.white.opacity(0.5))
+            .fixedSize(horizontal: false, vertical: true)
+    }
 
     private func section<Content: View>(_ title: String, @ViewBuilder _ content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 7) {

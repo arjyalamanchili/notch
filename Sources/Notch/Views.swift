@@ -62,6 +62,7 @@ struct NotchRootView: View {
         .frame(width: size.width, height: size.height)
         .clipShape(shape)
         .shadow(color: .black.opacity(model.isExpanded ? 0.5 : 0), radius: 16, y: 8)
+        .offset(x: model.centerOffset)
         .animation(.spring(response: 0.4, dampingFraction: 0.8), value: size)
         .frame(width: NotchWindowController.windowSize.width,
                height: NotchWindowController.windowSize.height, alignment: .top)
@@ -93,8 +94,20 @@ struct CollapsedView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .frame(width: model.wingWidth)
 
-                Spacer(minLength: 0)
+            }
 
+            Group {
+                if let text = model.middleText {
+                    Text(text).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                        .foregroundStyle(.white.opacity(0.9))
+                        .padding(.horizontal, 8)
+                } else {
+                    Color.clear
+                }
+            }
+            .frame(width: model.middleWidth)
+
+            if model.showsLiveActivity {
                 Group {
                     if timer.isRunning {
                         Text(TimerManager.format(timer.remaining))
@@ -108,9 +121,28 @@ struct CollapsedView: View {
                 }
                 .frame(width: model.wingWidth)
             }
+
+            if let usage = model.claudeNotchText {
+                ClaudeLabel(text: usage).frame(width: model.claudeWidth)
+            }
         }
         .padding(.horizontal, 6)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+struct ClaudeLabel: View {
+    var text: String
+
+    var body: some View {
+        HStack(spacing: 3) {
+            Image(systemName: "sparkle").font(.system(size: 9, weight: .bold))
+                .foregroundStyle(Color(red: 0.85, green: 0.47, blue: 0.34))
+            Text(text).font(.system(size: 11, weight: .semibold, design: .rounded)).monospacedDigit()
+                .foregroundStyle(.white.opacity(0.85))
+        }
+        .lineLimit(1)
+        .fixedSize()
     }
 }
 
@@ -153,7 +185,8 @@ struct ExpandedView: View {
                 case .prompter: PrompterView(prompter: model.prompter, accent: model.accent)
                 case .timer: TimerView(timer: model.timer, accent: model.accent)
                 case .settings: SettingsView(settings: model.settings, spotify: model.spotify,
-                                             system: model.system, clipboard: model.clipboard)
+                                             system: model.system, clipboard: model.clipboard,
+                                             claude: model.claude)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -199,6 +232,12 @@ struct HeaderView: View {
             }
 
             Spacer()
+
+            if model.settings.claudeInHeader, let usage = model.claude.text {
+                ClaudeLabel(text: usage)
+                    .padding(.horizontal, 6)
+                    .help("Claude Code tokens, \(model.settings.claudePeriod.label.lowercased())")
+            }
 
             if model.settings.showKeepAwake {
             Button { system.toggleCaffeinate() } label: {

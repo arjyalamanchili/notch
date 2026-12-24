@@ -37,6 +37,21 @@ app.run()
             }
         }
         save("collapsed")
+        let s = model.settings
+        let before = (s.claudeInNotch, s.claudeInHeader, s.middleMusic, s.middleIdle)
+        s.claudeInNotch = true; s.claudeInHeader = true
+        model.claude.tokens = 1_240_000
+        save("collapsed-claude")
+        model.hasPhysicalNotch = false
+        model.notchSize = CGSize(width: 190, height: 24)
+        for option in MiddleMusic.allCases { s.middleMusic = option; save("external-music-" + option.rawValue) }
+        model.spotify.isPlaying = false
+        s.middleIdle = .date
+        save("external-idle-date")
+        model.spotify.isPlaying = true
+        model.hasPhysicalNotch = true
+        model.notchSize = CGSize(width: 185, height: 32)
+        (s.middleMusic, s.middleIdle) = (before.2, before.3)
         model.isExpanded = true
         for tab in NotchTab.allCases { model.tab = tab; save("tab-" + tab.rawValue) }
         let saved = model.prompter.script
@@ -48,7 +63,7 @@ app.run()
         model.prompter.stop()
         model.prompter.script = saved
         let page = SettingsView(settings: model.settings, spotify: model.spotify, system: model.system,
-                                clipboard: model.clipboard).content
+                                clipboard: model.clipboard, claude: model.claude).content
             .foregroundStyle(.white).padding(24).frame(width: 680).background(Color.black)
             .environment(\.colorScheme, .dark)
         let r = ImageRenderer(content: page)
@@ -57,5 +72,6 @@ app.run()
            let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) {
             try? png.write(to: dir.appendingPathComponent("settings-content.png"))
         }
+        (s.claudeInNotch, s.claudeInHeader) = (before.0, before.1)
     }
 }

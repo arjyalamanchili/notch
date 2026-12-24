@@ -50,6 +50,32 @@ enum BackgroundStyle: String, CaseIterable, Identifiable {
     }
 }
 
+/// What the middle of the closed notch shows on displays without a camera housing.
+enum MiddleMusic: String, CaseIterable, Identifiable {
+    case song, songArtist, nothing
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .song: return "Song"
+        case .songArtist: return "Song & artist"
+        case .nothing: return "Nothing"
+        }
+    }
+}
+
+enum MiddleIdle: String, CaseIterable, Identifiable {
+    case event, date, claude, nothing
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .event: return "Event"
+        case .date: return "Date"
+        case .claude: return "Claude"
+        case .nothing: return "Nothing"
+        }
+    }
+}
+
 /// All user preferences, persisted in UserDefaults.
 final class AppSettings: ObservableObject {
     static let shared = AppSettings()
@@ -71,6 +97,12 @@ final class AppSettings: ObservableObject {
     @Published var clipboardLimit: Int { didSet { d.set(clipboardLimit, forKey: "clipboardLimit") } }
     @Published var timerSound: String { didSet { d.set(timerSound, forKey: "timerSound") } }
     @Published var hideSpotifyAfterRestart: Bool { didSet { d.set(hideSpotifyAfterRestart, forKey: "hideSpotifyAfterRestart") } }
+
+    @Published var claudeInNotch: Bool { didSet { d.set(claudeInNotch, forKey: "claudeInNotch") } }
+    @Published var claudeInHeader: Bool { didSet { d.set(claudeInHeader, forKey: "claudeInHeader") } }
+    @Published var claudePeriod: ClaudePeriod { didSet { d.set(claudePeriod.rawValue, forKey: "claudePeriod") } }
+    @Published var middleMusic: MiddleMusic { didSet { d.set(middleMusic.rawValue, forKey: "middleMusic") } }
+    @Published var middleIdle: MiddleIdle { didSet { d.set(middleIdle.rawValue, forKey: "middleIdle") } }
 
     static let timerSounds = ["Glass", "Hero", "Ping", "Purr", "Submarine", "Funk", "Blow", "Pop", "Sosumi", "Tink"]
 
@@ -97,6 +129,11 @@ final class AppSettings: ObservableObject {
         clipboardLimit = d.object(forKey: "clipboardLimit") as? Int ?? 80
         timerSound = d.string(forKey: "timerSound") ?? "Glass"
         hideSpotifyAfterRestart = bool("hideSpotifyAfterRestart", true)
+        claudeInNotch = bool("claudeInNotch", false)
+        claudeInHeader = bool("claudeInHeader", false)
+        claudePeriod = ClaudePeriod(rawValue: d.string(forKey: "claudePeriod") ?? "") ?? .today
+        middleMusic = MiddleMusic(rawValue: d.string(forKey: "middleMusic") ?? "") ?? .song
+        middleIdle = MiddleIdle(rawValue: d.string(forKey: "middleIdle") ?? "") ?? .event
         d.set(enabledTabs.map(\.rawValue), forKey: "enabledTabs")
         d.set(NotchTab.userTabs.map(\.rawValue), forKey: "knownTabs")
     }
@@ -113,12 +150,15 @@ final class AppSettings: ObservableObject {
     func resetAll() {
         for key in ["accent", "background", "enabledTabs", "showCalendarOnHome", "rememberLastTab", "openTrigger",
                     "hoverDelay", "panelSize", "haptics", "showLiveActivity", "showVisualizer", "showBattery",
-                    "showKeepAwake", "clipboardLimit", "timerSound", "hideSpotifyAfterRestart"] {
+                    "showKeepAwake", "clipboardLimit", "timerSound", "hideSpotifyAfterRestart",
+                    "claudeInNotch", "claudeInHeader", "claudePeriod", "middleMusic", "middleIdle"] {
             d.removeObject(forKey: key)
         }
         accent = .album; background = .black; enabledTabs = NotchTab.userTabs; showCalendarOnHome = true
         rememberLastTab = true; openTrigger = .hover; hoverDelay = 0.12; panelSize = .regular; haptics = true
         showLiveActivity = true; showVisualizer = true; showBattery = true; showKeepAwake = true
         clipboardLimit = 80; timerSound = "Glass"; hideSpotifyAfterRestart = true
+        claudeInNotch = false; claudeInHeader = false; claudePeriod = .today
+        middleMusic = .song; middleIdle = .event
     }
 }
